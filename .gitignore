@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.so
+venv/
+env/
+.venv/
+.env/
+dist/
+build/
+*.egg-info/
+
+# Environment
+.env
+*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# yt-dlp
+*.part
+*.ytdl
+
+# Cookie files
+*cookies*
+
+# Temp files
+temp/
+
+# Testing
+.pytest_cache/
+htmlcov/
+.coverage

@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ReelTrip – Turn Reels Into Travel Plans</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌍</text></svg>" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <!-- Leaflet.js map (Stage 3) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+    <div class="page-wrapper">
+
+        <!-- Header -->
+        <header class="app-header">
+            <h1 class="app-title">ReelTrip 🌍</h1>
+            <p class="app-subtitle">Paste a travel Reel or YouTube Short — get a full trip plan</p>
+        </header>
+
+        <!-- Main content -->
+        <main class="main-content">
+
+            <!-- Input Card -->
+            <div class="input-card">
+                <label for="url-input" class="input-label">Video URL</label>
+                <input
+                    type="url"
+                    id="url-input"
+                    class="url-input"
+                    placeholder="https://www.instagram.com/reel/... or https://youtube.com/shorts/..."
+                    autocomplete="off"
+                    spellcheck="false"
+                />
+                <button id="submit-btn" class="submit-btn">
+                    <span class="btn-text">✨ Generate Travel Plan</span>
+                </button>
+                <p class="supported-text">Supports Instagram Reels and YouTube Shorts</p>
+            </div>
+
+            <!-- Loading indicator (hidden by default) -->
+            <div id="loading" class="loading-state" style="display:none;">
+                <div class="spinner"></div>
+                <p class="loading-text">Analyzing video...</p>
+            </div>
+
+            <!-- Error message (hidden by default) -->
+            <div id="error-message" class="error-box" style="display:none;"></div>
+
+            <!-- Result card (hidden by default) -->
+            <div id="result-card" class="result-card" style="display:none;">
+                <div id="thumbnail-wrapper" class="thumbnail-wrapper"></div>
+                <div class="result-body">
+                    <div id="platform-badge-wrapper"></div>
+                    <h2 id="result-title" class="result-title"></h2>
+                    <div class="meta-row">
+                        <span id="result-duration" class="meta-item"></span>
+                        <span id="result-uploader" class="meta-item"></span>
+                        <span id="result-views" class="meta-item"></span>
+                    </div>
+                    <p id="result-description" class="result-description"></p>
+                    <div id="coming-soon-box" class="coming-soon-box">
+                        <span>✨</span>
+                        <p>Location detection & itinerary generation coming in the next update!</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Multi-step progress (hidden by default) -->
+            <div id="analysis-progress" class="analysis-progress" style="display:none;">
+                <div class="progress-steps">
+                    <div class="progress-step" id="step-metadata">
+                        <span class="step-icon">📦</span>
+                        <span class="step-label">Extracting metadata</span>
+                        <span class="step-status" id="step-metadata-status">waiting</span>
+                    </div>
+                    <div class="progress-step" id="step-audio">
+                        <span class="step-icon">🎙️</span>
+                        <span class="step-label">Transcribing audio</span>
+                        <span class="step-status" id="step-audio-status">waiting</span>
+                    </div>
+                    <div class="progress-step" id="step-vision">
+                        <span class="step-icon">👁️</span>
+                        <span class="step-label">Analyzing visuals</span>
+                        <span class="step-status" id="step-vision-status">waiting</span>
+                    </div>
+                    <div class="progress-step" id="step-fusion">
+                        <span class="step-icon">🧠</span>
+                        <span class="step-label">Fusing intelligence</span>
+                        <span class="step-status" id="step-fusion-status">waiting</span>
+                    </div>
+                    <!-- Stage 3 progress steps -->
+                    <div class="progress-step" id="step-locate">
+                        <span class="step-icon">🗺️</span>
+                        <span class="step-label">Validating locations</span>
+                        <span class="step-status" id="step-locate-status">waiting</span>
+                    </div>
+                    <div class="progress-step" id="step-places">
+                        <span class="step-icon">📍</span>
+                        <span class="step-label">Fetching place details</span>
+                        <span class="step-status" id="step-places-status">waiting</span>
+                    </div>
+                    <!-- Stage 4 progress step -->
+                    <div class="progress-step" id="step-planning">
+                        <span class="step-icon">📋</span>
+                        <span class="step-label">Planning itinerary</span>
+                        <span class="step-status" id="step-planning-status">waiting</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stage 2: Analysis results card (hidden by default) -->
+            <div id="analysis-card" class="analysis-card" style="display:none;">
+
+                <!-- Partial warning banner -->
+                <div id="partial-warning" class="partial-warning" style="display:none;">
+                    <span>⚠️</span>
+                    <p id="partial-reason-text"></p>
+                </div>
+
+                <!-- Travel vibe badge -->
+                <div id="vibe-section" class="vibe-section" style="display:none;">
+                    <span class="section-label">Travel Vibe</span>
+                    <span id="vibe-badge" class="vibe-badge"></span>
+                </div>
+
+                <!-- Location hints -->
+                <div id="locations-section" class="locations-section" style="display:none;">
+                    <span class="section-label">📍 Detected Locations</span>
+                    <div id="locations-pills" class="locations-pills"></div>
+                </div>
+
+                <!-- Content summary -->
+                <div id="summary-section" class="summary-section" style="display:none;">
+                    <span class="section-label">🗺️ Video Summary</span>
+                    <p id="summary-text" class="summary-text"></p>
+                </div>
+
+                <!-- Transcript snippet -->
+                <div id="transcript-section" class="transcript-section" style="display:none;">
+                    <span class="section-label">🎙️ Audio Transcript</span>
+                    <p id="transcript-snippet" class="transcript-snippet"></p>
+                    <button id="transcript-toggle" class="transcript-toggle" style="display:none;">Show more</button>
+                    <p id="transcript-full" class="transcript-full" style="display:none;"></p>
+                </div>
+
+                <!-- Visual observations -->
+                <div id="observations-section" class="observations-section" style="display:none;">
+                    <span class="section-label">👁️ Visual Observations</span>
+                    <ul id="observations-list" class="observations-list"></ul>
+                </div>
+
+            </div>
+
+            <!-- Stage 3: Location results card (hidden by default) -->
+            <div id="location-card" class="location-card" style="display:none;">
+
+                <!-- Primary destination header -->
+                <div id="primary-destination" class="primary-destination" style="display:none;">
+                    <div class="primary-photo-wrapper">
+                        <img id="primary-photo" class="primary-photo" src="" alt="Primary destination" style="display:none;" />
+                        <div id="primary-photo-placeholder" class="primary-photo-placeholder">🗺️</div>
+                    </div>
+                    <div class="primary-info">
+                        <div class="primary-header-row">
+                            <h2 id="primary-name" class="primary-name"></h2>
+                            <span id="primary-confidence-badge" class="confidence-badge"></span>
+                        </div>
+                        <p id="primary-address" class="primary-address"></p>
+                        <div class="primary-meta-row">
+                            <span id="primary-rating" class="place-rating"></span>
+                            <span id="primary-types" class="place-types"></span>
+                        </div>
+                        <p id="primary-editorial" class="primary-editorial" style="display:none;"></p>
+                        <div class="primary-actions">
+                            <a id="primary-maps-link" href="#" target="_blank" class="maps-link" style="display:none;">
+                                📍 View on Google Maps
+                            </a>
+                            <a id="primary-website-link" href="#" target="_blank" class="website-link" style="display:none;">
+                                🌐 Official Website
+                            </a>
+                        </div>
+                        <div id="primary-hours" class="primary-hours" style="display:none;">
+                            <span class="section-label">Opening Hours</span>
+                            <ul id="hours-list" class="hours-list"></ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive Leaflet map -->
+                <div id="map-section" class="map-section" style="display:none;">
+                    <span class="section-label">🗺️ Locations on Map</span>
+                    <div id="map" class="leaflet-map"></div>
+                </div>
+
+                <!-- Other validated locations -->
+                <div id="other-locations-section" class="other-locations-section" style="display:none;">
+                    <span class="section-label">📍 Other Detected Locations</span>
+                    <div id="other-locations-list" class="other-locations-list"></div>
+                </div>
+
+                <!-- Nearby places -->
+                <div id="nearby-section" class="nearby-section" style="display:none;">
+                    <span class="section-label">🔍 Nearby Places</span>
+                    <div class="nearby-tabs">
+                        <button class="nearby-tab active" data-target="nearby-attractions">🏛️ Attractions</button>
+                        <button class="nearby-tab" data-target="nearby-restaurants">🍽️ Restaurants</button>
+                        <button class="nearby-tab" data-target="nearby-stays">🏨 Stays</button>
+                    </div>
+                    <div id="nearby-attractions" class="nearby-list active"></div>
+                    <div id="nearby-restaurants" class="nearby-list" style="display:none;"></div>
+                    <div id="nearby-stays" class="nearby-list" style="display:none;"></div>
+                </div>
+
+            </div>
+
+            <!-- Stage 4: Itinerary plan card (hidden by default) -->
+            <div id="itinerary-card" class="itinerary-card" style="display:none;">
+
+                <!-- Itinerary header -->
+                <div class="itinerary-header">
+                    <h2 id="itinerary-destination" class="itinerary-destination"></h2>
+                    <div class="itinerary-meta">
+                        <span id="itinerary-days-badge" class="itinerary-days"></span>
+                        <span id="itinerary-vibe-badge" class="vibe-badge"></span>
+                    </div>
+                    <p id="itinerary-overview" class="itinerary-overview"></p>
+                    <p id="itinerary-best-time" class="itinerary-best-time" style="display:none;"></p>
+                </div>
+
+                <!-- Day plans accordion -->
+                <div id="day-plans-container" class="day-plans-container"></div>
+
+                <!-- Budget section -->
+                <div id="budget-section" class="budget-section" style="display:none;">
+                    <span class="section-label">💰 Estimated Budget</span>
+                    <div id="budget-total" class="budget-total"></div>
+                    <span id="budget-tier-badge" class="budget-tier-badge"></span>
+                    <div id="budget-breakdown" class="budget-breakdown"></div>
+                    <p id="budget-notes" class="budget-notes"></p>
+                </div>
+
+                <!-- Travel tips section -->
+                <div id="tips-section" class="tips-section" style="display:none;">
+                    <span class="section-label">💡 Travel Tips</span>
+                    <div id="tips-list" class="tips-list"></div>
+                </div>
+
+            </div>
+
+        </main>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>ReelTrip — Stage 4 · Built with FastAPI + Groq + Google Places + LangGraph + yt-dlp</p>
+        </footer>
+
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/static/app.js"></script>
+</body>
+</html>
