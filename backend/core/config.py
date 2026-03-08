@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=str(_ENV_FILE),
         env_file_encoding="utf-8",
+        extra="ignore",
     )
 
     APP_ENV: str = "development"
@@ -54,6 +55,9 @@ class Settings(BaseSettings):
     # Stage 4 — Planning Agent
     ENABLE_PLANNING: bool = True
     DEFAULT_TRIP_DAYS: int = 2
+
+    # Stage 4 — Live pricing search
+    TAVILY_API_KEY: str | None = None
 
     @field_validator("ALLOWED_ORIGINS", mode="before")
     @classmethod
@@ -97,6 +101,11 @@ class Settings(BaseSettings):
     def any_llm_available(self) -> bool:
         """Check if any LLM API key is available."""
         return self.groq_available or self.openai_available
+
+    @property
+    def tavily_available(self) -> bool:
+        """Check if Tavily API key is configured for live price search."""
+        return bool(self.TAVILY_API_KEY)
 
     @property
     def google_places_available(self) -> bool:

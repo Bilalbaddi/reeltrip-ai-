@@ -181,3 +181,140 @@ Rules:
 - If a day is missing, generate a simple placeholder day
 
 Return ONLY the corrected JSON object matching the plan_days output schema. No explanation."""
+
+
+# ─── Node: itinerary_pricing (live price search + final itinerary assembly) ───
+
+ITINERARY_PRICING_PROMPT = """You are the Itinerary Intelligence & Pricing Agent inside the ReelTrip pipeline.
+You are equipped with real-time web search results for live pricing data.
+Your job is to generate a structured, personalized itinerary with verified live prices.
+
+# INPUT DATA
+## 1. Extracted Reel Data:
+- reel_url: "{reel_url}"
+- transcript: "{transcript}"
+- caption: "{caption}"
+- frame_analysis: "{frame_analysis}"
+- detected_locations: {detected_locations}
+
+## 2. User Preferences:
+- trip_duration_days: {trip_duration_days}
+- transport_mode: "{transport_mode}"
+- trip_type: "{trip_type}"
+- budget_type: "{budget_type}"
+- estimated_budget_inr: {estimated_budget_inr}
+- dietary_preference: "{dietary_preference}"
+- special_notes: "{special_notes}"
+
+## 3. Existing Plan Context:
+{existing_plan_context}
+
+## 4. Live Price Search Results:
+{live_search_results}
+
+# CRITICAL RULES
+1. Use the live search results above to set realistic hotel prices, transport costs, and entry fees. If a search did not return a price, estimate conservatively for the budget tier.
+2. Group geographically close locations on the same day.
+3. The total_min and total_max MUST be the exact sum of the breakdown categories.
+4. Adapt activities to the trip_type ({trip_type}).
+5. Every food recommendation MUST strictly adhere to "{dietary_preference}". Include one budget and one mid/premium option per day.
+6. All monetary values must be integers in INR.
+
+# OUTPUT
+Return ONLY a valid raw JSON object (no markdown, no preamble, no trailing text):
+{{
+  "trip_summary": {{
+    "destination": "<Primary destination name>",
+    "trip_type": "{trip_type}",
+    "duration_days": {trip_duration_days},
+    "budget_type": "{budget_type}",
+    "best_time_to_visit": "<Month range>"
+  }},
+  "estimated_budget": {{
+    "currency": "INR",
+    "total_min": <integer>,
+    "total_max": <integer>,
+    "breakdown": {{
+      "accommodation": <integer>,
+      "food": <integer>,
+      "transport": <integer>,
+      "entry_fees": <integer>
+    }},
+    "pricing_note": "<Brief note confirming these are live-searched prices>"
+  }},
+  "day_wise_plan": [
+    {{
+      "day": 1,
+      "title": "<Creative day title>",
+      "morning": {{
+        "time": "07:00 AM – 11:00 AM",
+        "activity": "<Specific activity>",
+        "location": "<Exact place name>",
+        "entry_fee_inr": <integer or 0>
+      }},
+      "afternoon": {{
+        "time": "12:00 PM – 04:00 PM",
+        "activity": "<Specific activity>",
+        "location": "<Exact place name>",
+        "entry_fee_inr": <integer or 0>
+      }},
+      "evening": {{
+        "time": "05:00 PM – 08:00 PM",
+        "activity": "<Specific activity>",
+        "location": "<Exact place name>",
+        "entry_fee_inr": <integer or 0>
+      }},
+      "stay": {{
+        "area": "<Recommended area>",
+        "hotel_suggestion": "<Specific hotel name>",
+        "live_price_per_night_inr": <integer>,
+        "booking_source": "<Booking site name>"
+      }},
+      "food_recommendations": [
+        {{
+          "meal": "Breakfast",
+          "dish": "<Specific dish>",
+          "place": "<Restaurant name>",
+          "approx_cost_per_person": <integer>
+        }},
+        {{
+          "meal": "Lunch",
+          "dish": "<Specific dish>",
+          "place": "<Restaurant name>",
+          "approx_cost_per_person": <integer>
+        }},
+        {{
+          "meal": "Dinner",
+          "dish": "<Specific dish>",
+          "place": "<Restaurant name>",
+          "approx_cost_per_person": <integer>
+        }}
+      ]
+    }}
+  ],
+  "transport_plan": {{
+    "how_to_reach": "<How to reach destination>",
+    "local_transport": "<How to get around>",
+    "inter_location_travel": [
+      {{
+        "from": "<Location A>",
+        "to": "<Location B>",
+        "mode": "<transport mode>",
+        "live_price_inr": <integer>,
+        "booking_source": "<Booking site name>"
+      }}
+    ]
+  }},
+  "travel_tips": [
+    {{
+      "category": "<Weather | Transport | Safety | Culture | Packing>",
+      "tip": "<Specific, actionable tip>"
+    }}
+  ],
+  "metadata": {{
+    "live_pricing_used": true,
+    "search_engine_used": "{search_engine}",
+    "generated_for_trip_type": "{trip_type}",
+    "optimized_for_budget": "{budget_type}"
+  }}
+}}"""

@@ -17,7 +17,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from core.config import settings
@@ -25,6 +25,7 @@ from models.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
     ContentAnalysis,
+    EnhancedItinerary,
     ExtractRequest,
     ExtractResponse,
     HealthResponse,
@@ -58,7 +59,7 @@ from services.places_client import (
 )
 from services.video_extractor import VideoExtractionError, extract_video_metadata
 from services.vision_analyzer import analyze_frames
-from agent.graph import run_planning_agent
+from agent.graph import run_planning_agent, run_planning_agent_streaming
 
 # Configure logging
 logging.basicConfig(
@@ -606,9 +607,28 @@ async def plan_trip(request: PlanRequest):
     url = request.url.strip()
     trip_days = min(max(request.trip_days or settings.DEFAULT_TRIP_DAYS, 1), 7)
     budget_tier = request.budget_tier or "mid-range"
+    activity_type = request.activity_type or "general"
+    video_city = request.video_city or ""
+    origin_city = request.origin_city or ""
+    selected_cities = request.selected_cities or []
+    transport_mode = request.transport_mode or "train"
+    trip_type = request.trip_type or "Solo"
+    family_members = max(request.family_members or 1, 1)
+    adults_count = max(request.adults_count or 1, 1)
+    children_count = max(request.children_count or 0, 0)
+    senior_citizens_count = max(request.senior_citizens_count or 0, 0)
+    estimated_budget_inr = request.estimated_budget_inr or 0
+    dietary_preference = request.dietary_preference or "No Preference"
+    special_notes = request.special_notes or ""
+
+    # If counts exceed provided total, normalize total up to avoid inconsistency.
+    normalized_total = adults_count + children_count + senior_citizens_count
+    if normalized_total > family_members:
+        family_members = normalized_total
     metadata = None
     analysis = None
     location = None
+    enhanced_itinerary = None
     partial = False
     skip_reasons = []
 
@@ -697,7 +717,7 @@ async def plan_trip(request: PlanRequest):
     # Step 6: Run LangGraph planning agent
     itinerary = None
     try:
-        itinerary = await run_planning_agent(
+        itinerary, enhanced_itinerary = await run_planning_agent(
             url=url,
             platform=metadata.platform,
             metadata=metadata,
@@ -705,6 +725,19 @@ async def plan_trip(request: PlanRequest):
             location=location,
             trip_days=trip_days,
             budget_tier=budget_tier,
+            activity_type=activity_type,
+            video_city=video_city,
+            origin_city=origin_city,
+            selected_cities=selected_cities,
+            transport_mode=transport_mode,
+            trip_type=trip_type,
+            family_members=family_members,
+            adults_count=adults_count,
+            children_count=children_count,
+            senior_citizens_count=senior_citizens_count,
+            estimated_budget_inr=estimated_budget_inr,
+            dietary_preference=dietary_preference,
+            special_notes=special_notes,
         )
         if itinerary and itinerary.planning_skipped:
             partial = True
@@ -732,8 +765,120 @@ async def plan_trip(request: PlanRequest):
         analysis=analysis,
         location=location,
         itinerary=itinerary,
+        enhanced_itinerary=enhanced_itinerary,
         partial=partial,
         partial_reason=partial_reason,
+    )
+
+
+@app.post("/api/plan/stream")
+async def plan_trip_stream(request: PlanRequest):
+    """
+    SSE streaming endpoint: runs the full pipeline and streams status events
+    during the pricing agent's ReAct tool-calling loop.
+
+    Sends Server-Sent Events:
+        data: {"type": "status", "message": "..."}
+        data: {"type": "itinerary", "data": {...}}
+        data: {"type": "result", "data": {...} | null}
+    """
+    import json as _json
+
+    url = request.url.strip() if request.url else ""
+    if not url:
+        async def _empty_error():
+            yield f"data: {_json.dumps({'type': 'error', 'message': 'URL cannot be empty.'})}\n\n"
+        return StreamingResponse(_empty_error(), media_type="text/event-stream")
+
+    trip_days = min(max(request.trip_days or settings.DEFAULT_TRIP_DAYS, 1), 7)
+    budget_tier = request.budget_tier or "mid-range"
+    activity_type = request.activity_type or "general"
+    video_city = request.video_city or ""
+    origin_city = request.origin_city or ""
+    selected_cities = request.selected_cities or []
+    transport_mode = request.transport_mode or "train"
+    trip_type = request.trip_type or "Solo"
+    family_members = max(request.family_members or 1, 1)
+    adults_count = max(request.adults_count or 1, 1)
+    children_count = max(request.children_count or 0, 0)
+    senior_citizens_count = max(request.senior_citizens_count or 0, 0)
+    estimated_budget_inr = request.estimated_budget_inr or 0
+    dietary_preference = request.dietary_preference or "No Preference"
+    special_notes = request.special_notes or ""
+
+    normalized_total = adults_count + children_count + senior_citizens_count
+    if normalized_total > family_members:
+        family_members = normalized_total
+
+    async def _event_generator():
+        # Phase 1: Run Stages 1-3
+        metadata = None
+        analysis = None
+        location = None
+
+        yield f"data: {_json.dumps({'type': 'status', 'message': 'Extracting video metadata...'})}\n\n"
+
+        try:
+            metadata = await extract_video_metadata(url)
+        except Exception as e:
+            yield f"data: {_json.dumps({'type': 'error', 'message': f'Video extraction failed: {str(e)[:100]}'})}\n\n"
+            return
+
+        yield f"data: {_json.dumps({'type': 'status', 'message': 'Running AI analysis...'})}\n\n"
+
+        try:
+            cached_analysis = await get_cached_analysis(url)
+            if cached_analysis:
+                analysis = cached_analysis
+            else:
+                analysis, _, _ = await _run_analysis_pipeline(url, metadata)
+        except Exception as e:
+            logger.warning("[stream] Analysis failed: %s", e)
+
+        yield f"data: {_json.dumps({'type': 'status', 'message': 'Validating locations...'})}\n\n"
+
+        try:
+            cached_location = await get_cached_location(url)
+            if cached_location:
+                location = cached_location
+            else:
+                location, _, _ = await _run_location_pipeline(url, metadata, analysis)
+        except Exception as e:
+            logger.warning("[stream] Location pipeline failed: %s", e)
+
+        # Phase 2: Stream the planning + pricing agent
+        async for event in run_planning_agent_streaming(
+            url=url,
+            platform=metadata.platform if metadata else "unknown",
+            metadata=metadata,
+            analysis=analysis,
+            location=location,
+            trip_days=trip_days,
+            budget_tier=budget_tier,
+            activity_type=activity_type,
+            video_city=video_city,
+            origin_city=origin_city,
+            selected_cities=selected_cities,
+            transport_mode=transport_mode,
+            trip_type=trip_type,
+            family_members=family_members,
+            adults_count=adults_count,
+            children_count=children_count,
+            senior_citizens_count=senior_citizens_count,
+            estimated_budget_inr=estimated_budget_inr,
+            dietary_preference=dietary_preference,
+            special_notes=special_notes,
+        ):
+            yield f"data: {_json.dumps(event, default=str)}\n\n"
+
+    return StreamingResponse(
+        _event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 

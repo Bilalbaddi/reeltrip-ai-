@@ -15,6 +15,7 @@ from typing import Annotated, TypedDict
 from models.schemas import (
     ContentAnalysis,
     DayPlan,
+    EnhancedItinerary,
     ItineraryPlan,
     LocationResult,
     TravelTip,
@@ -34,6 +35,21 @@ class AgentState(TypedDict, total=False):
     platform: str
     trip_days: int  # how many days to plan
     budget_tier: str  # "budget", "mid-range", "luxury"
+    activity_type: str  # user-selected activity profile/theme
+    video_city: str  # default city detected from video
+    origin_city: str  # user origin city
+    selected_cities: list[str]  # cities selected for inter-city travel plan
+
+    # ── User preferences (for enhanced itinerary) ────────────────────────────
+    transport_mode: str  # "flight", "train", "bus", "cab", "self-drive"
+    trip_type: str  # "Solo", "Couple", "Family", "Friends Group"
+    family_members: int  # total travelers in group/family
+    adults_count: int  # adults in the group
+    children_count: int  # children in the group
+    senior_citizens_count: int  # senior citizens in the group
+    estimated_budget_inr: int  # user's total budget in INR
+    dietary_preference: str  # "Vegetarian", "Non-Vegetarian", "Vegan", etc.
+    special_notes: str  # any special notes from the user
 
     # ── Loaded context (populated by load_context node) ──────────────────────
     metadata: VideoMetadata | None
@@ -55,6 +71,9 @@ class AgentState(TypedDict, total=False):
 
     # ── Final output (populated by finalize_itinerary node) ──────────────────
     itinerary: ItineraryPlan | None
+
+    # ── Enhanced itinerary with live pricing (populated by pricing node) ─────
+    enhanced_itinerary: EnhancedItinerary | None
 
     # ── Error tracking (uses operator.add so multiple nodes can append) ───────
     errors: Annotated[list[str], operator.add]

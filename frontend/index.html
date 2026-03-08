@@ -10,7 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <!-- Leaflet.js map (Stage 3) -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="/static/style.css" />
+    <link rel="stylesheet" href="/static/style.css?v=20260308-1" />
 </head>
 <body>
     <div class="page-wrapper">
@@ -35,8 +35,9 @@
                     autocomplete="off"
                     spellcheck="false"
                 />
+
                 <button id="submit-btn" class="submit-btn">
-                    <span class="btn-text">✨ Generate Travel Plan</span>
+                    <span class="btn-text">📍 Fetch Place Details</span>
                 </button>
                 <p class="supported-text">Supports Instagram Reels and YouTube Shorts</p>
             </div>
@@ -109,7 +110,14 @@
                         <span class="step-label">Planning itinerary</span>
                         <span class="step-status" id="step-planning-status">waiting</span>
                     </div>
+                    <div class="progress-step" id="step-pricing">
+                        <span class="step-icon">💰</span>
+                        <span class="step-label">Searching live prices</span>
+                        <span class="step-status" id="step-pricing-status">waiting</span>
+                    </div>
                 </div>
+                <!-- Live streaming status from pricing agent -->
+                <div id="pricing-stream-status" class="pricing-stream-status" style="display:none;"></div>
             </div>
 
             <!-- Stage 2: Analysis results card (hidden by default) -->
@@ -215,6 +223,139 @@
                     <div id="nearby-stays" class="nearby-list" style="display:none;"></div>
                 </div>
 
+                <!-- HTL inputs shown after place details are fetched -->
+                <div id="htl-input-panel" class="preferences-panel location-htl-panel" style="display:none;">
+                    <div class="preferences-header" id="htl-input-toggle">
+                        <span>⚙️ HTL Inputs (for final pricing run)</span>
+                        <span class="preferences-chevron" id="htl-input-chevron">▼</span>
+                    </div>
+                    <div class="preferences-body" id="htl-input-body" style="display:none;">
+                        <div class="pref-row">
+                            <div class="pref-field">
+                                <label for="pref-trip-type">Trip Type</label>
+                                <select id="pref-trip-type">
+                                    <option value="Solo">Solo</option>
+                                    <option value="Couple" selected>Couple</option>
+                                    <option value="Family">Family</option>
+                                    <option value="Friends Group">Friends Group</option>
+                                </select>
+                            </div>
+                            <div class="pref-field">
+                                <label for="pref-trip-days">Duration (days)</label>
+                                <input type="number" id="pref-trip-days" min="1" max="7" value="2" />
+                            </div>
+                        </div>
+                        <div class="pref-row">
+                            <div class="pref-field">
+                                <label for="pref-budget-tier">Budget Tier</label>
+                                <select id="pref-budget-tier">
+                                    <option value="budget">Budget</option>
+                                    <option value="mid-range" selected>Mid-Range</option>
+                                    <option value="luxury">Luxury</option>
+                                </select>
+                            </div>
+                            <div class="pref-field">
+                                <label for="pref-budget-inr">Budget (₹)</label>
+                                <input type="number" id="pref-budget-inr" min="1000" step="500" value="15000" placeholder="e.g. 15000" />
+                            </div>
+                        </div>
+                        <div class="pref-row">
+                            <div class="pref-field">
+                                <label for="pref-activity-type">Activity Type</label>
+                                <select id="pref-activity-type">
+                                    <option value="general" selected>General</option>
+                                    <option value="adventure">Adventure</option>
+                                    <option value="scenic">Scenic</option>
+                                    <option value="romantic">Romantic</option>
+                                    <option value="family-fun">Family Fun</option>
+                                    <option value="cultural">Cultural</option>
+                                    <option value="nightlife">Nightlife</option>
+                                </select>
+                            </div>
+                            <div class="pref-field">
+                                <label for="pref-video-city">Video City (default)</label>
+                                <input type="text" id="pref-video-city" readonly placeholder="Auto-filled from detected place" />
+                            </div>
+                        </div>
+                        <div class="pref-row">
+                            <div class="pref-field">
+                                <label for="pref-origin-city">Origin City</label>
+                                <input type="text" id="pref-origin-city" placeholder="e.g. Delhi, Mumbai" />
+                            </div>
+                            <div class="pref-field"></div>
+                        </div>
+                        <div class="pref-row">
+                            <div class="pref-field">
+                                <label for="pref-transport">Transport</label>
+                                <select id="pref-transport">
+                                    <option value="train" selected>Train</option>
+                                    <option value="flight">Flight</option>
+                                    <option value="bus">Bus</option>
+                                    <option value="cab">Cab</option>
+                                    <option value="self-drive">Self-Drive</option>
+                                </select>
+                            </div>
+                            <div class="pref-field">
+                                <label for="pref-diet">Dietary Preference</label>
+                                <select id="pref-diet">
+                                    <option value="No Preference" selected>No Preference</option>
+                                    <option value="Vegetarian">Vegetarian</option>
+                                    <option value="Non-Vegetarian">Non-Vegetarian</option>
+                                    <option value="Vegan">Vegan</option>
+                                    <option value="Jain">Jain</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="pref-row">
+                            <div class="pref-field">
+                                <label for="pref-family-members">Total Travelers</label>
+                                <input type="number" id="pref-family-members" min="1" max="20" value="2" />
+                            </div>
+                            <div class="pref-field">
+                                <label for="pref-adults">Adults</label>
+                                <input type="number" id="pref-adults" min="1" max="20" value="2" />
+                            </div>
+                        </div>
+                        <div class="pref-row">
+                            <div class="pref-field">
+                                <label for="pref-children">Children</label>
+                                <input type="number" id="pref-children" min="0" max="20" value="0" />
+                            </div>
+                            <div class="pref-field">
+                                <label for="pref-seniors">Senior Citizens</label>
+                                <input type="number" id="pref-seniors" min="0" max="20" value="0" />
+                            </div>
+                        </div>
+                        <div class="pref-row pref-row-full">
+                            <div class="pref-field" style="width:100%;">
+                                <label for="pref-notes">Special Notes</label>
+                                <input type="text" id="pref-notes" placeholder="e.g. wheelchair accessible, honeymoon trip..." />
+                            </div>
+                        </div>
+                        <button id="save-htl1-btn" class="submit-btn" type="button" style="margin-top:10px;">
+                            <span class="btn-text">Save HTL 1</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="htl-city-panel" class="preferences-panel location-htl-panel" style="display:none;">
+                    <div class="preferences-header" id="htl-city-toggle">
+                        <span>🗺️ HTL 2: Select City Sequence</span>
+                        <span class="preferences-chevron" id="htl-city-chevron">▼</span>
+                    </div>
+                    <div class="preferences-body" id="htl-city-body" style="display:none;">
+                        <div class="pref-row pref-row-full">
+                            <div class="pref-field" style="width:100%;">
+                                <label for="pref-selected-cities">Cities to Travel (comma separated)</label>
+                                <input type="text" id="pref-selected-cities" placeholder="e.g. Madrid, Barcelona, Malaga" />
+                            </div>
+                        </div>
+                        <button id="run-agent-btn" class="submit-btn" type="button" style="margin-top:10px;">
+                            <span class="btn-text">Continue & Generate Plan</span>
+                        </button>
+                    </div>
+                </div>
+
             </div>
 
             <!-- Stage 4: Itinerary plan card (hidden by default) -->
@@ -251,16 +392,68 @@
 
             </div>
 
+            <!-- Enhanced Itinerary Card (with live pricing) -->
+            <div id="enhanced-itinerary-card" class="enhanced-itinerary-card" style="display:none;">
+
+                <!-- Trip summary header -->
+                <div class="enhanced-header">
+                    <div class="enhanced-header-top">
+                        <h2 id="enhanced-destination" class="enhanced-destination"></h2>
+                        <div class="enhanced-badges">
+                            <span id="enhanced-trip-type" class="enhanced-badge trip-type-badge"></span>
+                            <span id="enhanced-budget-type" class="enhanced-badge budget-type-badge"></span>
+                            <span id="enhanced-duration" class="enhanced-badge duration-badge"></span>
+                        </div>
+                    </div>
+                    <p id="enhanced-best-time" class="enhanced-best-time" style="display:none;"></p>
+                </div>
+
+                <!-- Live pricing budget card -->
+                <div id="enhanced-budget-section" class="enhanced-budget-section" style="display:none;">
+                    <span class="section-label">💰 Live-Searched Budget Estimate</span>
+                    <div class="enhanced-budget-total" id="enhanced-budget-total"></div>
+                    <div class="enhanced-budget-grid" id="enhanced-budget-grid"></div>
+                    <p id="enhanced-pricing-note" class="enhanced-pricing-note"></p>
+                </div>
+
+                <div id="enhanced-plan-tabs" class="enhanced-plan-tabs"></div>
+                <div id="enhanced-plan-content" class="enhanced-plan-content"></div>
+
+                <!-- Day-wise plan with hotels, food, entry fees -->
+                <div id="enhanced-days-container" class="enhanced-days-container"></div>
+
+                <!-- Transport plan -->
+                <div id="enhanced-transport-section" class="enhanced-transport-section" style="display:none;">
+                    <span class="section-label">🎫 Reservations</span>
+                    <p id="enhanced-how-to-reach" class="transport-detail"></p>
+                    <p id="enhanced-local-transport" class="transport-detail"></p>
+                    <div id="enhanced-inter-travel" class="inter-travel-list"></div>
+                </div>
+
+                <!-- Travel tips -->
+                <div id="enhanced-tips-section" class="enhanced-tips-section" style="display:none;">
+                    <span class="section-label">💡 Travel Tips</span>
+                    <div id="enhanced-tips-list" class="tips-list"></div>
+                </div>
+
+                <!-- Metadata footer -->
+                <div id="enhanced-meta-footer" class="enhanced-meta-footer" style="display:none;">
+                    <span id="enhanced-meta-engine" class="meta-tag"></span>
+                    <span id="enhanced-meta-live" class="meta-tag meta-live">🔴 Live Prices</span>
+                </div>
+
+            </div>
+
         </main>
 
         <!-- Footer -->
         <footer class="app-footer">
-            <p>ReelTrip — Stage 4 · Built with FastAPI + Groq + Google Places + LangGraph + yt-dlp</p>
+            <p>ReelTrip — Stage 4 · Built with FastAPI + Groq + Google Places + LangGraph + Tavily + yt-dlp</p>
         </footer>
 
     </div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="/static/app.js"></script>
+    <script src="/static/app.js?v=20260308-1"></script>
 </body>
 </html>

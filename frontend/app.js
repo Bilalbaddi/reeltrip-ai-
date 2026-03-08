@@ -22,6 +22,35 @@ document.addEventListener('DOMContentLoaded', () => {
     const analysisCard = document.getElementById('analysis-card');
     const locationCard = document.getElementById('location-card');
     const itineraryCard = document.getElementById('itinerary-card');
+    const enhancedItineraryCard = document.getElementById('enhanced-itinerary-card');
+    const htlInputPanel = document.getElementById('htl-input-panel');
+    const htlCityPanel = document.getElementById('htl-city-panel');
+    const saveHtl1Btn = document.getElementById('save-htl1-btn');
+    const runAgentBtn = document.getElementById('run-agent-btn');
+
+    let activeUrl = '';
+    let detectedVideoCity = '';
+    let savedHtl1Payload = null;
+
+    function wirePanelToggle(toggleId, bodyId) {
+        const toggle = document.getElementById(toggleId);
+        const body = document.getElementById(bodyId);
+        if (!toggle || !body) return;
+        toggle.addEventListener('click', () => {
+            const panel = toggle.closest('.preferences-panel');
+            if (!panel) return;
+            if (panel.classList.contains('open')) {
+                panel.classList.remove('open');
+                body.style.display = 'none';
+            } else {
+                panel.classList.add('open');
+                body.style.display = 'flex';
+            }
+        });
+    }
+
+    wirePanelToggle('htl-input-toggle', 'htl-input-body');
+    wirePanelToggle('htl-city-toggle', 'htl-city-body');
 
     // Progress timer IDs for cleanup
     let progressTimers = [];
@@ -31,6 +60,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Event listeners
     submitBtn.addEventListener('click', handleSubmit);
+    if (saveHtl1Btn) {
+        saveHtl1Btn.addEventListener('click', handleSaveHtl1);
+    }
+    if (runAgentBtn) {
+        runAgentBtn.addEventListener('click', handleRunAgent);
+    }
     urlInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
@@ -82,9 +117,15 @@ document.addEventListener('DOMContentLoaded', () => {
         analysisProgress.style.display = 'none';
         locationCard.style.display = 'none';
         itineraryCard.style.display = 'none';
+        if (enhancedItineraryCard) enhancedItineraryCard.style.display = 'none';
+        if (htlInputPanel) htlInputPanel.style.display = 'none';
+        if (htlCityPanel) htlCityPanel.style.display = 'none';
+        savedHtl1Payload = null;
+        if (runAgentBtn) runAgentBtn.disabled = false;
+        if (saveHtl1Btn) saveHtl1Btn.disabled = false;
 
-        // Reset all progress steps (including Stage 3 + Stage 4)
-        ['metadata', 'audio', 'vision', 'fusion', 'locate', 'places', 'planning'].forEach(step => {
+        // Reset all progress steps (including Stage 3 + Stage 4 + pricing)
+        ['metadata', 'audio', 'vision', 'fusion', 'locate', 'places', 'planning', 'pricing'].forEach(step => {
             setStepStatus(step, 'waiting');
         });
 
@@ -108,6 +149,20 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('day-plans-container').innerHTML = '';
         document.getElementById('budget-section').style.display = 'none';
         document.getElementById('tips-section').style.display = 'none';
+
+        // Reset pricing stream status
+        const pricingStreamEl = document.getElementById('pricing-stream-status');
+        if (pricingStreamEl) {
+            pricingStreamEl.style.display = 'none';
+            pricingStreamEl.textContent = '';
+        }
+
+        const htlBody = document.getElementById('htl-input-body');
+        if (htlBody) htlBody.style.display = 'none';
+        if (htlInputPanel) htlInputPanel.classList.remove('open');
+        const htlCityBody = document.getElementById('htl-city-body');
+        if (htlCityBody) htlCityBody.style.display = 'none';
+        if (htlCityPanel) htlCityPanel.classList.remove('open');
 
         // Destroy Leaflet map if exists
         if (leafletMap) {
@@ -355,6 +410,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
             document.getElementById('primary-name').textContent = primary.name || primary.raw_name;
             document.getElementById('primary-address').textContent = primary.formatted_address || '';
+            detectedVideoCity = (primary.name || primary.raw_name || '').trim();
+            const videoCityEl = document.getElementById('pref-video-city');
+            if (videoCityEl) {
+                videoCityEl.value = detectedVideoCity;
+            }
+            const citiesEl = document.getElementById('pref-selected-cities');
+            if (citiesEl && !citiesEl.value.trim()) {
+                citiesEl.value = detectedVideoCity;
+            }
 
             // Photo
             if (primary.photo && primary.photo.photo_url) {
@@ -654,55 +718,10 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // ── Budget Section ───────────────────────────────────────────────
+        // Remove static budget UI from base itinerary; only show live budget from enhanced card.
         const budgetSection = document.getElementById('budget-section');
-        if (itinerary.budget) {
-            budgetSection.style.display = 'block';
-            const budget = itinerary.budget;
-
-            document.getElementById('budget-total').textContent =
-                `\u20B9${budget.total_min.toLocaleString()} – \u20B9${budget.total_max.toLocaleString()}`;
-
-            document.getElementById('budget-tier-badge').textContent = budget.budget_tier || 'mid-range';
-
-            // Per-category breakdown (aggregate across all days)
-            const breakdown = document.getElementById('budget-breakdown');
-            if (budget.per_day && budget.per_day.length > 0) {
-                const totals = { accommodation: [0, 0], food: [0, 0], transport: [0, 0], entry_fees: [0, 0] };
-                budget.per_day.forEach(d => {
-                    totals.accommodation[0] += d.accommodation_min || 0;
-                    totals.accommodation[1] += d.accommodation_max || 0;
-                    totals.food[0] += d.food_min || 0;
-                    totals.food[1] += d.food_max || 0;
-                    totals.transport[0] += d.transport_min || 0;
-                    totals.transport[1] += d.transport_max || 0;
-                    totals.entry_fees[0] += d.entry_fees_min || 0;
-                    totals.entry_fees[1] += d.entry_fees_max || 0;
-                });
-
-                const categories = [
-                    { label: 'Accommodation', icon: '\uD83C\uDFE8', key: 'accommodation' },
-                    { label: 'Food & Dining', icon: '\uD83C\uDF7D\uFE0F', key: 'food' },
-                    { label: 'Transport', icon: '\uD83D\uDE97', key: 'transport' },
-                    { label: 'Entry Fees', icon: '\uD83C\uDFAB', key: 'entry_fees' },
-                ];
-
-                breakdown.innerHTML = categories.map(cat => `
-                    <div class="budget-item">
-                        <span class="budget-item-label">${cat.icon} ${cat.label}</span>
-                        <span class="budget-item-value">\u20B9${totals[cat.key][0].toLocaleString()} – \u20B9${totals[cat.key][1].toLocaleString()}</span>
-                    </div>
-                `).join('');
-            }
-
-            // Budget notes
-            const notesEl = document.getElementById('budget-notes');
-            if (budget.notes) {
-                notesEl.textContent = budget.notes;
-                notesEl.style.display = 'block';
-            } else {
-                notesEl.style.display = 'none';
-            }
+        if (budgetSection) {
+            budgetSection.style.display = 'none';
         }
 
         // ── Travel Tips Section ──────────────────────────────────────────
@@ -719,8 +738,252 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    function collectHtlInputs() {
+        const tripType = document.getElementById('pref-trip-type')?.value || 'Couple';
+        const tripDays = parseInt(document.getElementById('pref-trip-days')?.value) || 3;
+        const budgetTier = document.getElementById('pref-budget-tier')?.value || 'mid-range';
+        const estimatedBudgetInr = parseInt(document.getElementById('pref-budget-inr')?.value) || 0;
+        const activityType = document.getElementById('pref-activity-type')?.value || 'general';
+        const videoCity = (document.getElementById('pref-video-city')?.value || detectedVideoCity || '').trim();
+        const originCity = (document.getElementById('pref-origin-city')?.value || '').trim();
+        const transportMode = document.getElementById('pref-transport')?.value || 'train';
+        const dietaryPreference = document.getElementById('pref-diet')?.value || 'No Preference';
+        let familyMembers = parseInt(document.getElementById('pref-family-members')?.value) || 1;
+        const adultsCount = parseInt(document.getElementById('pref-adults')?.value) || 1;
+        const childrenCount = parseInt(document.getElementById('pref-children')?.value) || 0;
+        const seniorCitizensCount = parseInt(document.getElementById('pref-seniors')?.value) || 0;
+        const specialNotes = document.getElementById('pref-notes')?.value || '';
+
+        const countedTotal = adultsCount + childrenCount + seniorCitizensCount;
+        if (countedTotal > familyMembers) familyMembers = countedTotal;
+
+        return {
+            trip_days: tripDays,
+            budget_tier: budgetTier,
+            activity_type: activityType,
+            video_city: videoCity,
+            origin_city: originCity,
+            transport_mode: transportMode,
+            trip_type: tripType,
+            family_members: familyMembers,
+            adults_count: adultsCount,
+            children_count: childrenCount,
+            senior_citizens_count: seniorCitizensCount,
+            estimated_budget_inr: estimatedBudgetInr,
+            dietary_preference: dietaryPreference,
+            special_notes: specialNotes,
+        };
+    }
+
+    function collectSelectedCities() {
+        const raw = (document.getElementById('pref-selected-cities')?.value || '').trim();
+        if (!raw) return [];
+        return raw.split(',').map(s => s.trim()).filter(Boolean);
+    }
+
+    function handleSaveHtl1() {
+        if (!activeUrl) {
+            showError('Fetch place details first.');
+            return;
+        }
+        savedHtl1Payload = collectHtlInputs();
+        if (htlCityPanel) htlCityPanel.style.display = 'block';
+        const cityBody = document.getElementById('htl-city-body');
+        if (cityBody) cityBody.style.display = 'flex';
+        if (htlCityPanel) htlCityPanel.classList.add('open');
+    }
+
+    async function handleRunAgent() {
+        if (!activeUrl) {
+            showError('Fetch place details first, then run the HTL agent.');
+            return;
+        }
+        if (!savedHtl1Payload) {
+            showError('Save HTL 1 first, then continue to HTL 2.');
+            return;
+        }
+
+        const selectedCities = collectSelectedCities();
+        const finalPayload = {
+            ...savedHtl1Payload,
+            selected_cities: selectedCities,
+        };
+
+        const buildFallbackEnhanced = (baseItinerary) => {
+            const route = [];
+            const origin = (finalPayload.origin_city || '').trim();
+            const videoCity = (finalPayload.video_city || '').trim();
+            if (origin) route.push(origin);
+            if (videoCity && route[route.length - 1]?.toLowerCase() !== videoCity.toLowerCase()) {
+                route.push(videoCity);
+            }
+            (finalPayload.selected_cities || []).forEach((city) => {
+                const c = (city || '').trim();
+                if (c && route[route.length - 1]?.toLowerCase() !== c.toLowerCase()) {
+                    route.push(c);
+                }
+            });
+
+            const transit_legs = [];
+            for (let i = 0; i < route.length - 1; i += 1) {
+                transit_legs.push({
+                    leg_sequence: i + 1,
+                    from_location: route[i],
+                    to_location: route[i + 1],
+                    transport_mode: i === 0 ? 'Flight' : 'Train',
+                    live_prices: [{ provider: 'not found', price_inr: 0, booking_source: 'not found' }],
+                });
+            }
+
+            const tabbed_itinerary = (baseItinerary?.days || []).map((day, idx) => {
+                const slots = day.slots || [];
+                const pickSlot = (name) => slots.find(s => (s.slot || '').toLowerCase() === name);
+                const mapSlot = (slot) => slot ? {
+                    time: slot.time_range || '',
+                    activity: slot.activity || '',
+                    location: slot.place_name || '',
+                    entry_fee_inr: 0,
+                } : null;
+                return {
+                    tab_id: `day_${idx + 1}`,
+                    tab_label: `Day ${idx + 1}`,
+                    content: {
+                        title: day.day_title || `Day ${idx + 1}`,
+                        morning: mapSlot(pickSlot('morning')),
+                        afternoon: mapSlot(pickSlot('afternoon')),
+                        evening: mapSlot(pickSlot('evening')),
+                        hotel: null,
+                        food_recommendations: [],
+                    },
+                };
+            });
+
+            return {
+                reservations: { transit_legs },
+                tabbed_itinerary,
+            };
+        };
+
+        try {
+            hideError();
+            if (runAgentBtn) runAgentBtn.disabled = true;
+            analysisProgress.style.display = 'block';
+            setStepStatus('planning', 'active');
+            setStepStatus('pricing', 'waiting');
+            let baseItineraryData = null;
+
+            const response = await fetch(`${API_BASE}/api/plan/stream`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url: activeUrl, ...finalPayload }),
+            });
+
+            if (!response.ok) {
+                throw new Error(`Server returned ${response.status}`);
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            const pricingStatusEl = document.getElementById('pricing-stream-status');
+            if (pricingStatusEl) pricingStatusEl.style.display = 'block';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop();
+
+                for (const line of lines) {
+                    if (!line.startsWith('data: ')) continue;
+                    const jsonStr = line.slice(6).trim();
+                    if (!jsonStr) continue;
+
+                    let event;
+                    try {
+                        event = JSON.parse(jsonStr);
+                    } catch {
+                        continue;
+                    }
+
+                    console.log('[ReelTrip] SSE event:', event.type, event.type === 'status' ? event.message : '');
+
+                    if (event.type === 'status') {
+                        if (pricingStatusEl) pricingStatusEl.textContent = event.message;
+                        const msg = (event.message || '').toLowerCase();
+                        if (msg.includes('planning itinerary')) {
+                            setStepStatus('planning', 'active');
+                        } else if (msg.includes('base itinerary ready') || msg.includes('starting live price')) {
+                            setStepStatus('planning', 'done');
+                            setStepStatus('pricing', 'active');
+                        } else if (msg.includes('searching online') || msg.includes('agent reasoning') || msg.includes('searching the internet') || msg.includes('search results received')) {
+                            setStepStatus('pricing', 'active');
+                        } else if (msg.includes('live pricing complete')) {
+                            setStepStatus('pricing', 'done');
+                        }
+                    } else if (event.type === 'itinerary') {
+                        // Store base itinerary as fallback in case pricing fails
+                        baseItineraryData = event.data;
+                        console.log('[ReelTrip] Base itinerary received, storing as fallback');
+                        if (itineraryCard) itineraryCard.style.display = 'none';
+                    } else if (event.type === 'result') {
+                        console.log('[ReelTrip] Result event, data present:', !!event.data);
+                        if (event.data) {
+                            setStepStatus('pricing', 'done');
+                            renderEnhancedItinerary(event.data);
+                        } else {
+                            // Pricing failed or returned null — keep tabbed layout fallback.
+                            setStepStatus('pricing', 'skipped');
+                            console.warn('[ReelTrip] Pricing returned null, using fallback enhanced structure');
+                            if (baseItineraryData) {
+                                renderEnhancedItinerary(buildFallbackEnhanced(baseItineraryData));
+                            } else {
+                                renderEnhancedItinerary({
+                                    reservations: { transit_legs: [] },
+                                    tabbed_itinerary: [],
+                                });
+                            }
+                        }
+                        if (pricingStatusEl) pricingStatusEl.style.display = 'none';
+                    } else if (event.type === 'error') {
+                        showError(event.message || 'Something went wrong.');
+                        return;
+                    }
+                }
+            }
+
+            // Stream ended — if no result event was received, show fallback
+            if (!enhancedItineraryCard || enhancedItineraryCard.style.display === 'none') {
+                console.warn('[ReelTrip] Stream ended without a rendered result. Showing fallback.');
+                if (baseItineraryData) {
+                    setStepStatus('pricing', 'skipped');
+                    renderEnhancedItinerary(buildFallbackEnhanced(baseItineraryData));
+                } else {
+                    renderEnhancedItinerary({
+                        reservations: { transit_legs: [] },
+                        tabbed_itinerary: [],
+                    });
+                }
+                if (pricingStatusEl) pricingStatusEl.style.display = 'none';
+            }
+
+        } catch (err) {
+            if (err instanceof TypeError) {
+                showError('Something went wrong rendering the results. Check the console for details.');
+            } else {
+                showError('Could not connect to the server. Make sure the backend is running.');
+            }
+            console.error('[ReelTrip] Error:', err);
+        } finally {
+            if (runAgentBtn) runAgentBtn.disabled = false;
+            hideLoading();
+        }
+    }
+
     /**
-     * Handle form submission — validate input, call API, render result.
+     * Step 1 flow: fetch place details only, then show HTL 1 panel.
      */
     async function handleSubmit() {
         const url = urlInput.value.trim();
@@ -735,102 +998,231 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-        // Show loading + progress steps
+        activeUrl = url;
         showLoading();
         analysisProgress.style.display = 'block';
-
-        // Simulate progress steps with timers
         clearProgressTimers();
         setStepStatus('metadata', 'active');
-
-        progressTimers.push(setTimeout(() => {
-            setStepStatus('metadata', 'done');
-            setStepStatus('audio', 'active');
-        }, 2000));
-
-        progressTimers.push(setTimeout(() => {
-            setStepStatus('audio', 'done');
-            setStepStatus('vision', 'active');
-        }, 5000));
-
-        progressTimers.push(setTimeout(() => {
-            setStepStatus('vision', 'done');
-            setStepStatus('fusion', 'active');
-        }, 8000));
-
-        // Stage 3 progress steps
-        progressTimers.push(setTimeout(() => {
-            setStepStatus('fusion', 'done');
-            setStepStatus('locate', 'active');
-        }, 11000));
-
-        progressTimers.push(setTimeout(() => {
-            setStepStatus('locate', 'done');
-            setStepStatus('places', 'active');
-        }, 14000));
-
-        // Stage 4 progress step — fires right after places to avoid gap
-        progressTimers.push(setTimeout(() => {
-            setStepStatus('places', 'done');
-            setStepStatus('planning', 'active');
-        }, 14500));
+        setStepStatus('planning', 'waiting');
+        setStepStatus('pricing', 'waiting');
 
         try {
-            const response = await fetch(`${API_BASE}/api/plan`, {
+            const response = await fetch(`${API_BASE}/api/locate`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ url }),
             });
 
             const data = await response.json();
-
-            console.log('[ReelTrip] API returned:', {
-                success: data.success,
-                hasMetadata: !!data.metadata,
-                hasAnalysis: !!data.analysis,
-                hasLocation: !!data.location,
-                hasItinerary: !!data.itinerary,
-                partial: data.partial,
-                error: data.error,
-            });
-
-            // Clear simulated progress timers
-            clearProgressTimers();
-
-            // Mark all steps as done (renderers will override to 'skipped' where needed)
-            ['metadata', 'audio', 'vision', 'fusion', 'locate', 'places', 'planning'].forEach(step => {
-                setStepStatus(step, 'done');
-            });
-
-            if (!data.success) {
-                analysisProgress.style.display = 'none';
-                showError(data.error || 'Something went wrong. Please try again.');
-                return;
+            if (!response.ok || !data.success) {
+                throw new Error(data.error || `Server returned ${response.status}`);
             }
 
-            // Render Stage 1 metadata card
-            renderResult(data.metadata);
+            if (data.metadata) {
+                renderResult(data.metadata);
+                setStepStatus('metadata', 'done');
+            }
+            if (data.analysis) {
+                renderAnalysis(data.analysis, data.partial, data.partial_reason);
+            }
+            if (data.location) {
+                renderLocations(data.location);
+            }
 
-            // Render Stage 2 analysis results
-            renderAnalysis(data.analysis, data.partial, data.partial_reason);
-
-            // Render Stage 3 location results
-            renderLocations(data.location);
-
-            // Render Stage 4 itinerary
-            renderItinerary(data.itinerary);
+            if (htlInputPanel) htlInputPanel.style.display = 'block';
+            const htlBody = document.getElementById('htl-input-body');
+            if (htlBody) htlBody.style.display = 'flex';
+            if (htlInputPanel) htlInputPanel.classList.add('open');
+            if (htlCityPanel) htlCityPanel.style.display = 'none';
+            savedHtl1Payload = null;
 
         } catch (err) {
-            clearProgressTimers();
-            analysisProgress.style.display = 'none';
-            if (err instanceof TypeError) {
-                showError('Something went wrong rendering the results. Check the console for details.');
-            } else {
-                showError('Could not connect to the server. Make sure the backend is running.');
-            }
-            console.error('[ReelTrip] Error:', err);
+            showError(err.message || 'Could not fetch place details.');
+            console.error('[ReelTrip] Locate Error:', err);
         } finally {
             hideLoading();
+        }
+    }
+
+    /**
+     * Render the Enhanced Itinerary from the Pricing Agent.
+        * Field names match the strict two-part schema:
+        *   reservations.transit_legs + tabbed_itinerary[]
+     */
+    function renderEnhancedItinerary(enhanced) {
+        console.log('[ReelTrip] renderEnhancedItinerary called, data:', enhanced ? 'present' : 'null/undefined');
+        if (!enhanced || !enhancedItineraryCard) {
+            console.warn('[ReelTrip] Enhanced itinerary data is null — pricing may have failed.');
+            setStepStatus('pricing', enhanced === undefined ? 'skipped' : 'done');
+            return;
+        }
+        console.log('[ReelTrip] Enhanced data keys:', Object.keys(enhanced));
+
+        const reservations = enhanced.reservations || {};
+        const transitLegs = Array.isArray(reservations.transit_legs) ? reservations.transit_legs : [];
+        const dayTabs = Array.isArray(enhanced.tabbed_itinerary) ? enhanced.tabbed_itinerary : [];
+
+        setStepStatus('pricing', 'done');
+        enhancedItineraryCard.style.display = 'none';
+        void enhancedItineraryCard.offsetWidth;
+        enhancedItineraryCard.style.display = 'flex';
+
+        // ── Header (derived from reservations/day tabs) ──
+        const destEl = document.getElementById('enhanced-destination');
+        const primaryDestination = transitLegs[0]?.to_location || dayTabs[0]?.content?.morning?.location || 'Your Trip';
+        if (destEl) destEl.textContent = primaryDestination;
+
+        const tripTypeBadge = document.getElementById('enhanced-trip-type');
+        if (tripTypeBadge) tripTypeBadge.textContent = 'Multi-City Journey';
+
+        const budgetTypeBadge = document.getElementById('enhanced-budget-type');
+        if (budgetTypeBadge) budgetTypeBadge.textContent = `${transitLegs.length} Transit Leg${transitLegs.length === 1 ? '' : 's'}`;
+
+        const durBadge = document.getElementById('enhanced-duration');
+        if (durBadge) durBadge.textContent = `${dayTabs.length} day${dayTabs.length === 1 ? '' : 's'}`;
+
+        const bestTimeEl = document.getElementById('enhanced-best-time');
+        if (bestTimeEl) {
+            bestTimeEl.textContent = 'Reservations + Day-wise tabbed itinerary';
+            bestTimeEl.style.display = 'block';
+        }
+
+        // Hide budget/meta sections not part of the new strict schema.
+        const budgetSectionEl = document.getElementById('enhanced-budget-section');
+        if (budgetSectionEl) budgetSectionEl.style.display = 'none';
+        const metaFooter = document.getElementById('enhanced-meta-footer');
+        if (metaFooter) metaFooter.style.display = 'none';
+
+        // ── Top Section: Reservations ──
+        const transportSection = document.getElementById('enhanced-transport-section');
+        const howToReach = document.getElementById('enhanced-how-to-reach');
+        const localTransport = document.getElementById('enhanced-local-transport');
+        const interTravel = document.getElementById('enhanced-inter-travel');
+        if (transportSection && interTravel) {
+            transportSection.style.display = 'block';
+            if (howToReach) {
+                howToReach.textContent = 'Reservations (entire journey): origin to first destination + all inter-city legs';
+            }
+            if (localTransport) {
+                localTransport.textContent = `Total legs: ${transitLegs.length}`;
+            }
+
+            if (!transitLegs.length) {
+                interTravel.innerHTML = '<div class="inter-travel-item"><div class="slot-activity-text">No transit legs available.</div></div>';
+            } else {
+                interTravel.innerHTML = transitLegs.map((leg) => {
+                    const quotes = Array.isArray(leg.live_prices) ? leg.live_prices : [];
+                    const quoteRows = quotes.length
+                        ? quotes.map((q) => `
+                            <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;">
+                                <span class="travel-source">${q.provider || 'Provider'}</span>
+                                <span class="travel-price">\u20B9${Number(q.price_inr || 0).toLocaleString()}</span>
+                                <span class="travel-source">${q.booking_source || ''}</span>
+                            </div>
+                        `).join('')
+                        : '<div class="travel-source">No live price options found.</div>';
+
+                    return `
+                        <div class="inter-travel-item" style="margin-bottom:12px; flex-direction: column; align-items: stretch; gap: 8px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                                <div class="travel-route">
+                                    <span>${leg.from_location || ''}</span>
+                                    <span class="travel-arrow">\u2192</span>
+                                    <span>${leg.to_location || ''}</span>
+                                </div>
+                                <span class="travel-mode-badge">${leg.transport_mode || 'Flight'}</span>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:6px;">${quoteRows}</div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // Hide legacy sections that conflict with strict tabbed day UI.
+        const daysContainer = document.getElementById('enhanced-days-container');
+        const tipsSection = document.getElementById('enhanced-tips-section');
+        if (daysContainer) daysContainer.style.display = 'none';
+        if (tipsSection) tipsSection.style.display = 'none';
+
+        // ── Bottom Section: Day-wise tabs (one day per tab) ──
+        const tabsEl = document.getElementById('enhanced-plan-tabs');
+        const contentEl = document.getElementById('enhanced-plan-content');
+        if (tabsEl && contentEl) {
+            tabsEl.innerHTML = dayTabs.map((tab, idx) => `
+                <button class="enhanced-tab-btn${idx === 0 ? ' active' : ''}" data-tab="${tab.tab_id || `day_${idx + 1}`}">
+                    ${tab.tab_label || `Day ${idx + 1}`}
+                </button>
+            `).join('');
+
+            const renderDayTab = (tab) => {
+                if (!tab || !tab.content) {
+                    contentEl.innerHTML = '<div class="enhanced-day-tab-card"><div class="slot-activity-text">No day content available.</div></div>';
+                    return;
+                }
+
+                const content = tab.content;
+                const slots = [
+                    { label: 'Morning', value: content.morning },
+                    { label: 'Afternoon', value: content.afternoon },
+                    { label: 'Evening', value: content.evening },
+                ].filter(s => s.value);
+
+                const slotsHTML = slots.map((slot) => `
+                    <div class="enhanced-slot">
+                        <div class="slot-time-col">${slot.value.time || slot.label}</div>
+                        <div class="slot-content-col">
+                            <div class="slot-location-name">${slot.value.location || ''}</div>
+                            <div class="slot-activity-text">${slot.value.activity || ''}</div>
+                            ${slot.value.entry_fee_inr ? `<span class="slot-fee">\u20B9${Number(slot.value.entry_fee_inr).toLocaleString()}</span>` : ''}
+                        </div>
+                    </div>
+                `).join('');
+
+                const hotel = content.hotel || {};
+                const stayHTML = content.hotel ? `
+                    <div class="enhanced-stay">
+                        <div class="stay-hotel-name">\uD83C\uDFE8 ${hotel.hotel_suggestion || 'Hotel'}</div>
+                        ${hotel.area ? `<div class="stay-area">${hotel.area}</div>` : ''}
+                        <div class="stay-price-row">
+                            <span class="stay-price">\u20B9${Number(hotel.live_price_per_night_inr || 0).toLocaleString()}/night</span>
+                            ${hotel.booking_source ? `<span class="stay-source">${hotel.booking_source}</span>` : ''}
+                        </div>
+                    </div>
+                ` : '';
+
+                const foodHTML = Array.isArray(content.food_recommendations) && content.food_recommendations.length ? `
+                    <div class="enhanced-food">
+                        <div class="enhanced-food-title">\uD83C\uDF7D\uFE0F Food Recommendations</div>
+                        ${content.food_recommendations.map((f) => `
+                            <div class="food-item">
+                                <div class="food-info">
+                                    <span class="food-meal-label">${f.meal || ''}</span>
+                                    <span class="food-dish">${f.dish || ''}</span>
+                                    ${f.place ? `<span class="food-place-name">${f.place}</span>` : ''}
+                                </div>
+                                <span class="food-cost">\u20B9${Number(f.approx_cost_per_person || 0).toLocaleString()}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : '';
+
+                contentEl.innerHTML = `<div class="enhanced-day-tab-card">${slotsHTML}${stayHTML}${foodHTML}</div>`;
+            };
+
+            if (dayTabs.length > 0) {
+                renderDayTab(dayTabs[0]);
+                tabsEl.querySelectorAll('.enhanced-tab-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        tabsEl.querySelectorAll('.enhanced-tab-btn').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        const tab = dayTabs.find(t => (t.tab_id || '') === btn.dataset.tab);
+                        renderDayTab(tab);
+                    });
+                });
+            } else {
+                contentEl.innerHTML = '<div class="enhanced-day-tab-card"><div class="slot-activity-text">No day tabs returned.</div></div>';
+            }
         }
     }
 });

@@ -314,12 +314,110 @@ class ItineraryPlan(BaseModel):
     planning_skip_reason: str | None = None
 
 
+# ─── Enhanced Itinerary Models (multi-leg reservations + tabbed days) ───────
+
+
+class ReservationLivePrice(BaseModel):
+    """One live quote option for a transit leg."""
+
+    provider: str
+    price_inr: int = 0
+    booking_source: str | None = None
+
+
+class TransitLeg(BaseModel):
+    """A main or inter-city transit leg that must appear in Reservations."""
+
+    leg_sequence: int
+    from_location: str
+    to_location: str
+    transport_mode: str
+    live_prices: list[ReservationLivePrice] = []
+
+
+class Reservations(BaseModel):
+    """Top section contract for reservation-ready transit legs."""
+
+    transit_legs: list[TransitLeg] = []
+
+
+class DaySlotContent(BaseModel):
+    """Reusable time-slot content for tabbed itinerary days."""
+
+    time: str | None = None
+    activity: str | None = None
+    location: str | None = None
+    entry_fee_inr: int = 0
+
+
+class StayInfo(BaseModel):
+    """Hotel/stay recommendation for a day."""
+
+    area: str | None = None
+    hotel_suggestion: str | None = None
+    live_price_per_night_inr: int = 0
+    booking_source: str | None = None
+
+
+class FoodRecommendation(BaseModel):
+    """A single meal recommendation."""
+
+    meal: str
+    dish: str | None = None
+    place: str | None = None
+    approx_cost_per_person: int = 0
+
+
+class TabbedDayContent(BaseModel):
+    """The day payload shown when a day tab is selected."""
+
+    title: str | None = None
+    morning: DaySlotContent | None = None
+    afternoon: DaySlotContent | None = None
+    evening: DaySlotContent | None = None
+    hotel: StayInfo | None = None
+    food_recommendations: list[FoodRecommendation] = []
+
+
+class TabbedItineraryDay(BaseModel):
+    """A single day tab in the UI (e.g. Day 1, Day 2)."""
+
+    tab_id: str
+    tab_label: str
+    content: TabbedDayContent
+
+
+class EnhancedItinerary(BaseModel):
+    """Final Stage 4 enhanced output contract for frontend rendering."""
+
+    reservations: Reservations
+    tabbed_itinerary: list[TabbedItineraryDay] = []
+
+
+# ─── Request / Response models ────────────────────────────────────────────────
+
+
 class PlanRequest(BaseModel):
     """Request body for POST /api/plan."""
 
     url: str
-    trip_days: int | None = None  # optional override; uses agent default if None
-    budget_tier: str | None = None  # optional: "budget", "mid-range", "luxury"
+    trip_days: int | None = None
+    budget_tier: str | None = None  # "budget", "mid-range", "luxury"
+    activity_type: str | None = None  # adventure, scenic, romantic, family, etc.
+    video_city: str | None = None  # default city detected from reel/video
+    origin_city: str | None = None  # starting city selected by user
+    selected_cities: list[str] | None = None  # city sequence inside destination country
+
+    # User preferences for enhanced itinerary
+    transport_mode: str | None = None  # "flight", "train", "bus", "cab", "self-drive"
+    trip_type: str | None = None  # "Solo", "Couple", "Family", "Friends Group"
+    family_members: int | None = None  # total family/group members for pricing
+    adults_count: int | None = None
+    children_count: int | None = None
+    senior_citizens_count: int | None = None
+    estimated_budget_inr: int | None = None
+    dietary_preference: str | None = None  # "Vegetarian", "Non-Vegetarian", "Vegan", "Jain", "No Preference"
+    special_notes: str | None = None
 
 
 class PlanResponse(BaseModel):
@@ -330,6 +428,7 @@ class PlanResponse(BaseModel):
     analysis: ContentAnalysis | None = None
     location: LocationResult | None = None
     itinerary: ItineraryPlan | None = None
+    enhanced_itinerary: EnhancedItinerary | None = None
     error: str | None = None
     error_code: str | None = None
     partial: bool = False

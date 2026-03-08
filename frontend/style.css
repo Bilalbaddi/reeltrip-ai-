@@ -456,6 +456,23 @@ body {
 .progress-step.done .step-status { color: var(--color-success); }
 .progress-step.skipped .step-status { color: var(--color-text-secondary); }
 
+/* Pricing stream status */
+.pricing-stream-status {
+    margin-top: 0.75rem;
+    padding: 0.6rem 1rem;
+    background: rgba(108, 99, 255, 0.08);
+    border-left: 3px solid #6C63FF;
+    border-radius: 6px;
+    font-size: 0.82rem;
+    color: #A099FF;
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+}
+
 /* ─── Stage 2: Analysis Card ────────────────────────────────────────────────── */
 
 .analysis-card {
@@ -1029,6 +1046,551 @@ body {
     font-size: 0.82rem;
     color: var(--color-text-secondary);
     line-height: 1.5;
+}
+
+/* ===== Preferences Panel ===== */
+.preferences-panel {
+    margin-top: 16px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-input);
+    overflow: hidden;
+}
+
+.location-htl-panel {
+    margin-top: 20px;
+}
+
+.preferences-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px;
+    cursor: pointer;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    transition: color 0.2s;
+}
+
+.preferences-header:hover {
+    color: var(--color-text);
+}
+
+.preferences-chevron {
+    font-size: 0.7rem;
+    transition: transform 0.2s;
+}
+
+.preferences-panel.open .preferences-chevron {
+    transform: rotate(180deg);
+}
+
+.preferences-body {
+    padding: 0 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.pref-row {
+    display: flex;
+    gap: 12px;
+}
+
+.pref-row-full {
+    flex-direction: column;
+}
+
+.pref-field {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.pref-field label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.pref-field select,
+.pref-field input {
+    padding: 10px 12px;
+    background: var(--color-input-bg);
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-input);
+    color: var(--color-text);
+    font-family: var(--font-family);
+    font-size: 0.88rem;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.pref-field select:focus,
+.pref-field input:focus {
+    border-color: var(--color-primary);
+}
+
+.pref-field select {
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23A0A0B8'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 10px;
+    padding-right: 32px;
+}
+
+.pref-field select option {
+    background: var(--color-card);
+    color: var(--color-text);
+}
+
+/* ===== Enhanced Itinerary Card ===== */
+.enhanced-itinerary-card {
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    padding: 0;
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.enhanced-header {
+    padding: 24px 24px 16px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.enhanced-header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.enhanced-destination {
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.enhanced-badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.enhanced-badge {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+
+.trip-type-badge {
+    background: rgba(108, 99, 255, 0.15);
+    color: var(--color-primary);
+}
+
+.budget-type-badge {
+    background: rgba(78, 204, 163, 0.15);
+    color: var(--color-success);
+}
+
+.duration-badge {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--color-text-secondary);
+}
+
+.enhanced-best-time {
+    margin-top: 8px;
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+}
+
+/* ── Enhanced Budget Section ── */
+.enhanced-budget-section {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.enhanced-budget-total {
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--color-success);
+    margin: 8px 0 12px;
+}
+
+.enhanced-budget-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.budget-grid-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: var(--radius-input);
+    font-size: 0.85rem;
+}
+
+.budget-grid-label {
+    color: var(--color-text-secondary);
+}
+
+.budget-grid-value {
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.enhanced-pricing-note {
+    margin-top: 12px;
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
+    font-style: italic;
+}
+
+.enhanced-plan-tabs {
+    display: flex;
+    gap: 10px;
+    padding: 14px 24px;
+    border-top: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+    overflow-x: auto;
+}
+
+.enhanced-tab-btn {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--color-text-secondary);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.enhanced-tab-btn.active {
+    background: rgba(255, 255, 255, 0.18);
+    color: var(--color-text);
+}
+
+.enhanced-plan-content {
+    padding: 18px 24px;
+}
+
+.enhanced-day-tab-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* ── Enhanced Day Cards ── */
+.enhanced-days-container {
+    display: flex;
+    flex-direction: column;
+}
+
+.enhanced-day {
+    border-bottom: 1px solid var(--color-border);
+}
+
+.enhanced-day:last-child {
+    border-bottom: none;
+}
+
+.enhanced-day-header {
+    padding: 16px 24px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: background 0.15s;
+}
+
+.enhanced-day-header:hover {
+    background: rgba(255, 255, 255, 0.02);
+}
+
+.enhanced-day-title {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.enhanced-day-chevron {
+    font-size: 0.7rem;
+    color: var(--color-text-secondary);
+    transition: transform 0.2s;
+}
+
+.enhanced-day.open .enhanced-day-chevron {
+    transform: rotate(180deg);
+}
+
+.enhanced-day-body {
+    display: none;
+    padding: 0 24px 20px;
+}
+
+.enhanced-day.open .enhanced-day-body {
+    display: block;
+}
+
+.enhanced-slot {
+    display: flex;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.enhanced-slot:last-child {
+    border-bottom: none;
+}
+
+.slot-time-col {
+    min-width: 80px;
+    font-size: 0.72rem;
+    color: var(--color-text-secondary);
+    text-transform: uppercase;
+    font-weight: 600;
+    padding-top: 2px;
+}
+
+.slot-content-col {
+    flex: 1;
+}
+
+.slot-location-name {
+    font-weight: 600;
+    font-size: 0.9rem;
+    margin-bottom: 2px;
+}
+
+.slot-activity-text {
+    font-size: 0.82rem;
+    color: var(--color-text-secondary);
+    line-height: 1.4;
+}
+
+.slot-fee {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 2px 8px;
+    background: rgba(78, 204, 163, 0.1);
+    color: var(--color-success);
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+/* ── Stay Card ── */
+.enhanced-stay {
+    margin-top: 12px;
+    padding: 12px 16px;
+    background: rgba(108, 99, 255, 0.06);
+    border-radius: var(--radius-input);
+    border-left: 3px solid var(--color-primary);
+}
+
+.stay-hotel-name {
+    font-weight: 600;
+    font-size: 0.9rem;
+}
+
+.stay-area {
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
+    margin-top: 2px;
+}
+
+.stay-price-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 6px;
+}
+
+.stay-price {
+    font-weight: 700;
+    color: var(--color-success);
+    font-size: 0.95rem;
+}
+
+.stay-source {
+    font-size: 0.72rem;
+    color: var(--color-text-secondary);
+    background: rgba(255, 255, 255, 0.06);
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+
+/* ── Food Recommendations ── */
+.enhanced-food {
+    margin-top: 12px;
+}
+
+.enhanced-food-title {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+}
+
+.food-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    font-size: 0.82rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.food-item:last-child {
+    border-bottom: none;
+}
+
+.food-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.food-meal-label {
+    font-weight: 600;
+    font-size: 0.72rem;
+    color: var(--color-primary);
+    text-transform: uppercase;
+}
+
+.food-dish {
+    color: var(--color-text);
+}
+
+.food-place-name {
+    font-size: 0.75rem;
+    color: var(--color-text-secondary);
+}
+
+.food-cost {
+    font-weight: 600;
+    color: var(--color-success);
+    white-space: nowrap;
+}
+
+/* ── Transport Section ── */
+.enhanced-transport-section {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.transport-detail {
+    font-size: 0.85rem;
+    color: var(--color-text-secondary);
+    margin-top: 6px;
+    line-height: 1.5;
+}
+
+.inter-travel-list {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.inter-travel-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: var(--radius-input);
+    font-size: 0.85rem;
+}
+
+.travel-route {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.travel-arrow {
+    color: var(--color-text-secondary);
+    font-size: 0.75rem;
+}
+
+.travel-mode-badge {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background: rgba(108, 99, 255, 0.1);
+    color: var(--color-primary);
+    text-transform: capitalize;
+}
+
+.travel-price {
+    font-weight: 700;
+    color: var(--color-success);
+}
+
+.travel-source {
+    font-size: 0.7rem;
+    color: var(--color-text-secondary);
+}
+
+/* ── Enhanced Tips & Footer ── */
+.enhanced-tips-section {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.enhanced-meta-footer {
+    padding: 12px 24px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.meta-tag {
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--color-text-secondary);
+}
+
+.meta-live {
+    background: rgba(255, 107, 107, 0.12);
+    color: #FF6B6B;
+}
+
+/* ── Responsive ── */
+@media (max-width: 520px) {
+    .pref-row {
+        flex-direction: column;
+    }
+    .enhanced-budget-grid {
+        grid-template-columns: 1fr;
+    }
+    .enhanced-header-top {
+        flex-direction: column;
+    }
+    .inter-travel-item {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+}
     margin-top: 0.15rem;
 }
 
